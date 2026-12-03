@@ -126,15 +126,18 @@ function randomInt(min, max) {
 }
 
 function randomClockIn() {
-    var h = 8;
-    var m = randomInt(50, 59);
-    if (m >= 60) { h = 9; m = 0; }
+    // 08:50 ~ 09:00（含）隨機
+    var total = 8 * 60 + 50 + randomInt(0, 10);
+    var h = Math.floor(total / 60);
+    var m = total % 60;
     return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
 }
 
 function randomClockOut() {
-    var h = 18;
-    var m = randomInt(0, 15);
+    // 18:00 ~ 18:15（含）隨機
+    var total = 18 * 60 + randomInt(0, 15);
+    var h = Math.floor(total / 60);
+    var m = total % 60;
     return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
 }
 
@@ -655,30 +658,59 @@ function autoClockMonth() {
     if (!currentUser) return;
 
     var daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    var workdayCount = 0;
+    var skipTyphoon = 0;
+
+    for (var i = 1; i <= daysInMonth; i++) {
+        var checkDs = dateStr(currentYear, currentMonth, i);
+        if (!isWorkday(checkDs)) continue;
+        var existingCheck = getRecord(currentUser, checkDs);
+        if (existingCheck && existingCheck.type === 'typhoon') {
+            skipTyphoon++;
+            continue;
+        }
+        workdayCount++;
+    }
+
+    if (workdayCount === 0) {
+        alert('本月沒有可打卡的工作日' + (skipTyphoon ? '（颱風假 ' + skipTyphoon + ' 天已保留）' : ''));
+        return;
+    }
+
+    if (!confirm(
+        '將為 ' + currentYear + ' 年 ' + (currentMonth + 1) + ' 月\n' +
+        '整月共 ' + workdayCount + ' 個工作日自動打卡\n' +
+        '（含尚未到來的日期；颱風假會保留）\n\n' +
+        '上班：08:50~09:00 隨機\n' +
+        '下班：18:00~18:15 隨機\n\n' +
+        '已有打卡紀錄會被覆蓋，確定嗎？'
+    )) {
+        return;
+    }
+
     var count = 0;
 
     for (var d = 1; d <= daysInMonth; d++) {
         var ds = dateStr(currentYear, currentMonth, d);
+
+        // 週末、國定假日跳過
         if (!isWorkday(ds)) continue;
 
+        // 颱風假保留，不覆蓋
         var existing = getRecord(currentUser, ds);
-        if (existing) continue;
+        if (existing && existing.type === 'typhoon') continue;
 
-        var record = {
+        // 整月工作日都打卡（含未來日期）
+        setRecord(currentUser, ds, {
             clockIn: randomClockIn(),
             clockOut: randomClockOut(),
             note: '',
             type: 'normal'
-        };
-        setRecord(currentUser, ds, record);
+        });
         count++;
     }
 
-    if (count > 0) {
-        alert('已自動打卡整月共 ' + count + ' 天（上班 8:50~9:00 / 下班 18:00~18:15 隨機）');
-    } else {
-        alert('本月所有工作日都已有打卡紀錄');
-    }
+    alert('已自動打卡整月共 ' + count + ' 天\n上班 08:50~09:00 / 下班 18:00~18:15 隨機');
 
     updateTodayStatus();
     renderCalendar();
