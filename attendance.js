@@ -655,12 +655,10 @@ function autoClockMonth() {
     if (!currentUser) return;
 
     var daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-    var today = todayStr();
     var count = 0;
 
     for (var d = 1; d <= daysInMonth; d++) {
         var ds = dateStr(currentYear, currentMonth, d);
-        if (isFuture(ds)) continue;
         if (!isWorkday(ds)) continue;
 
         var existing = getRecord(currentUser, ds);
@@ -677,9 +675,9 @@ function autoClockMonth() {
     }
 
     if (count > 0) {
-        alert('已自動打卡 ' + count + ' 天（上班 8:50~9:00 / 下班 18:00~18:15 隨機）');
+        alert('已自動打卡整月共 ' + count + ' 天（上班 8:50~9:00 / 下班 18:00~18:15 隨機）');
     } else {
-        alert('本月沒有需要補打卡的工作日');
+        alert('本月所有工作日都已有打卡紀錄');
     }
 
     updateTodayStatus();
